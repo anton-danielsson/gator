@@ -113,6 +113,24 @@ func handlerReset(s *state, cmd command) error {
 	return nil
 }
 
+func handlerUsers(s *state, cmd command) error {
+	users, err := s.db.GetUsers(context.Background())
+	if err != nil {
+		return fmt.Errorf("Failed to get users with: %v", err)
+	}
+
+	fmt.Printf("Users:\n")
+	for _, user := range users {
+		fmt.Printf(" - %v", user.Name)
+		if user.Name == s.c.CurrentUserName {
+			fmt.Printf(" (current)")
+		}
+		fmt.Printf("\n")
+	}
+
+	return nil
+}
+
 func main() {
 	s := state{}
 
@@ -134,6 +152,7 @@ func main() {
 	cmds.register("login", handlerLogin)
 	cmds.register("register", handlerRegister)
 	cmds.register("reset", handlerReset)
+	cmds.register("users", handlerUsers)
 
 	if len(os.Args) < 2 {
 		log.Fatalf("Need to provide a command")
