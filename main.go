@@ -103,6 +103,16 @@ func handlerRegister(s *state, cmd command) error {
 	return nil
 }
 
+func handlerReset(s *state, cmd command) error {
+	err := s.db.ResetUsers(context.Background())
+	if err != nil {
+		return fmt.Errorf("Failed to reset users with: %v", err)
+	}
+	fmt.Printf("All users removed!\n")
+
+	return nil
+}
+
 func main() {
 	s := state{}
 
@@ -123,6 +133,7 @@ func main() {
 	cmds := commands{funcs: map[string]func(*state, command) error{}}
 	cmds.register("login", handlerLogin)
 	cmds.register("register", handlerRegister)
+	cmds.register("reset", handlerReset)
 
 	if len(os.Args) < 2 {
 		log.Fatalf("Need to provide a command")
