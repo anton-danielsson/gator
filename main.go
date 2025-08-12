@@ -1,15 +1,22 @@
 package main
 
 import (
+	"context"
+	"database/sql"
 	"fmt"
 	"log"
 	"os"
+	"time"
 
 	"example.com/gator/internal/config"
+	"example.com/gator/internal/database"
+	"github.com/google/uuid"
+	_ "github.com/lib/pq"
 )
 
 type state struct {
-	c *config.Config
+	c  *config.Config
+	db *database.Queries
 }
 
 type command struct {
@@ -41,11 +48,57 @@ func handlerLogin(s *state, cmd command) error {
 
 	newUserName := cmd.args[0]
 
+	_, err := s.db.GetUser(context.Background(), newUserName)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return fmt.Errorf("User '%v' doesn't exist!", newUserName)
+		} else {
+			return fmt.Errorf("Database query failed with: %v", err)
+		}
+	}
+
 	if err := s.c.SetUser(newUserName); err != nil {
 		return fmt.Errorf("Failed to set user: '%v'", err)
 	}
 
 	fmt.Printf("User update to '%v'\n", newUserName)
+
+	return nil
+}
+
+func handlerRegister(s *state, cmd command) error {
+	if len(cmd.args) != 1 {
+		return fmt.Errorf("Name not provided")
+	}
+
+	newUserName := cmd.args[0]
+
+	_, err := s.db.GetUser(context.Background(), newUserName)
+	if err == nil {
+		return fmt.Errorf("User '%v' already exists!", newUserName)
+	}
+
+	u, err := s.db.CreateUser(
+		context.Background(),
+		database.CreateUserParams{
+			ID:        uuid.New(),
+			CreatedAt: time.Now().UTC(),
+			UpdatedAt: time.Now().UTC(),
+			Name:      newUserName,
+		},
+	)
+	if err != nil {
+		return fmt.Errorf("Failed to create user in database with: '%v'", err)
+	}
+
+	fmt.Printf("User '%v' created\n", newUserName)
+	fmt.Printf(" -      uuid: %v\n", u.ID)
+	fmt.Printf(" - CreatedAt: %v\n", u.CreatedAt)
+	fmt.Printf(" - UpdatedAt: %v\n", u.UpdatedAt)
+
+	if err := s.c.SetUser(newUserName); err != nil {
+		return fmt.Errorf("Failed to set user: '%v'", err)
+	}
 
 	return nil
 }
@@ -60,8 +113,16 @@ func main() {
 
 	s.c = &c
 
+	db, err := sql.Open("postgres", c.DbUrl)
+	if err != nil {
+		log.Fatalf("Failed to open database: '%v'", err)
+	}
+	dbQueries := database.New(db)
+	s.db = dbQueries
+
 	cmds := commands{funcs: map[string]func(*state, command) error{}}
 	cmds.register("login", handlerLogin)
+	cmds.register("register", handlerRegister)
 
 	if len(os.Args) < 2 {
 		log.Fatalf("Need to provide a command")
