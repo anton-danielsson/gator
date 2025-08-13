@@ -32,4 +32,4 @@ SELECT
 FROM feed_follows
 INNER JOIN users ON user_id = users.id
 INNER JOIN feeds ON feed_id = feeds.id
-WHERE users.name = $1;
+WHERE users.id = $1;

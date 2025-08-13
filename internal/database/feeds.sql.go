@@ -109,7 +109,7 @@ SELECT
 FROM feed_follows
 INNER JOIN users ON user_id = users.id
 INNER JOIN feeds ON feed_id = feeds.id
-WHERE users.name = $1
+WHERE users.id = $1
 `
 
 type GetFeedFollowsForUserRow struct {
@@ -117,8 +117,8 @@ type GetFeedFollowsForUserRow struct {
 	FeedName string
 }
 
-func (q *Queries) GetFeedFollowsForUser(ctx context.Context, name string) ([]GetFeedFollowsForUserRow, error) {
-	rows, err := q.db.QueryContext(ctx, getFeedFollowsForUser, name)
+func (q *Queries) GetFeedFollowsForUser(ctx context.Context, id uuid.UUID) ([]GetFeedFollowsForUserRow, error) {
+	rows, err := q.db.QueryContext(ctx, getFeedFollowsForUser, id)
 	if err != nil {
 		return nil, err
 	}

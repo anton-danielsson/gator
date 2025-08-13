@@ -104,18 +104,13 @@ func handlerRegister(s *state, cmd command) error {
 	return nil
 }
 
-func handlerAddfeed(s *state, cmd command) error {
+func handlerAddfeed(s *state, cmd command, user database.User) error {
 	if len(cmd.args) != 2 {
 		return fmt.Errorf("Need to provide both name and url")
 	}
 
 	name := cmd.args[0]
 	url := cmd.args[1]
-
-	user, err := s.db.GetUser(context.Background(), s.c.CurrentUserName)
-	if err != nil {
-		return fmt.Errorf("User '%v' invalid", user.Name)
-	}
 
 	u, err := s.db.CreateFeed(
 		context.Background(),
@@ -198,7 +193,17 @@ func handlerFeeds(s *state, cmd command) error {
 	return nil
 }
 
-func handlerFollow(s *state, cmd command) error {
+func middlewareLoggedIn(handler func(s *state, cmd command, user database.User) error) func(*state, command) error {
+	return func(s *state, cmd command) error {
+		user, err := s.db.GetUser(context.Background(), s.c.CurrentUserName)
+		if err != nil {
+			return fmt.Errorf("User '%v' invalid", user.Name)
+		}
+		return handler(s, cmd, user)
+	}
+}
+
+func handlerFollow(s *state, cmd command, user database.User) error {
 	if len(cmd.args) != 1 {
 		return fmt.Errorf("URL not provided")
 	}
@@ -208,11 +213,6 @@ func handlerFollow(s *state, cmd command) error {
 	feedid, err := s.db.GetFeedID(context.Background(), url)
 	if err != nil {
 		return fmt.Errorf("Can't follow %v", url)
-	}
-
-	user, err := s.db.GetUser(context.Background(), s.c.CurrentUserName)
-	if err != nil {
-		return fmt.Errorf("User '%v' invalid", user.Name)
 	}
 
 	feedfollow, err := s.db.CreateFeedFollow(context.Background(), database.CreateFeedFollowParams{
@@ -232,8 +232,8 @@ func handlerFollow(s *state, cmd command) error {
 	return nil
 }
 
-func handlerFollowing(s *state, cmd command) error {
-	feedfollow, err := s.db.GetFeedFollowsForUser(context.Background(), s.c.CurrentUserName)
+func handlerFollowing(s *state, cmd command, user database.User) error {
+	feedfollow, err := s.db.GetFeedFollowsForUser(context.Background(), user.ID)
 	if err != nil {
 		return fmt.Errorf("Failed to get feed follow with: %w", err)
 	}
@@ -268,10 +268,10 @@ func main() {
 	cmds.register("reset", handlerReset)
 	cmds.register("users", handlerUsers)
 	cmds.register("agg", handlerAgg)
-	cmds.register("addfeed", handlerAddfeed)
+	cmds.register("addfeed", middlewareLoggedIn(handlerAddfeed))
 	cmds.register("feeds", handlerFeeds)
-	cmds.register("follow", handlerFollow)
-	cmds.register("following", handlerFollowing)
+	cmds.register("follow", middlewareLoggedIn(handlerFollow))
+	cmds.register("following", middlewareLoggedIn(handlerFollowing))
 
 	if len(os.Args) < 2 {
 		log.Fatalf("Need to provide a command")
