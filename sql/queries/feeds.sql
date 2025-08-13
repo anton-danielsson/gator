@@ -1,11 +1,23 @@
 -- name: CreateFeed :one
 INSERT INTO feeds (id, created_at, updated_at, name, url, user_id)
-VALUES (
-    $1,
-    $2,
-    $3,
-    $4,
-    $5,
-    $6
-)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING *;
+
+-- name: GetFeeds :many
+SELECT feeds.name, feeds.url, users.name AS username 
+    FROM feeds INNER JOIN users
+    ON feeds.user_id = users.id;
+
+-- name: CreateFeedFollow :one
+WITH inserted AS (
+    INSERT INTO feed_follows (id, created_at, updated_at, user_id, feed_id)
+        VALUES ($1, $2, $3, $4, $5)
+    RETURNING *
+)
+SELECT
+    inserted.*,
+    feeds.name AS feed_name,
+    users.name AS user_name
+FROM inserted
+INNER JOIN feeds ON inserted.feed_id = feeds.id
+INNER JOIN users ON inserted.user_id = users.id;

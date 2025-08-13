@@ -176,6 +176,17 @@ func handlerAgg(s *state, cmd command) error {
 	return nil
 }
 
+func handlerFeeds(s *state, cmd command) error {
+	feeds, err := s.db.GetFeeds(context.Background())
+	if err != nil {
+		return fmt.Errorf("Failed to get feeds with: %w", err)
+	}
+
+	fmt.Printf("Feeds: %+v\n", feeds)
+
+	return nil
+}
+
 func main() {
 	s := state{}
 
@@ -200,6 +211,7 @@ func main() {
 	cmds.register("users", handlerUsers)
 	cmds.register("agg", handlerAgg)
 	cmds.register("addfeed", handlerAddfeed)
+	cmds.register("feeds", handlerFeeds)
 
 	if len(os.Args) < 2 {
 		log.Fatalf("Need to provide a command")
@@ -215,7 +227,4 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to read config file: '%v'", err)
 	}
-
-	fmt.Printf("User name: %v\n", c.CurrentUserName)
-	fmt.Printf("DB url: %v\n", c.DbUrl)
 }
