@@ -104,6 +104,39 @@ func handlerRegister(s *state, cmd command) error {
 	return nil
 }
 
+func handlerAddfeed(s *state, cmd command) error {
+	if len(cmd.args) != 2 {
+		return fmt.Errorf("Need to provide both name and url")
+	}
+
+	name := cmd.args[0]
+	url := cmd.args[1]
+
+	user, err := s.db.GetUser(context.Background(), s.c.CurrentUserName)
+	if err != nil {
+		return fmt.Errorf("User '%v' invalid", user.Name)
+	}
+
+	u, err := s.db.CreateFeed(
+		context.Background(),
+		database.CreateFeedParams{
+			ID:        uuid.New(),
+			CreatedAt: time.Now().UTC(),
+			UpdatedAt: time.Now().UTC(),
+			Name:      name,
+			Url:       url,
+			UserID:    user.ID,
+		},
+	)
+	if err != nil {
+		return fmt.Errorf("Failed to create feed in database with: '%v'", err)
+	}
+
+	fmt.Printf("New feed: %+v\n", u)
+
+	return nil
+}
+
 func handlerReset(s *state, cmd command) error {
 	err := s.db.ResetUsers(context.Background())
 	if err != nil {
@@ -166,6 +199,7 @@ func main() {
 	cmds.register("reset", handlerReset)
 	cmds.register("users", handlerUsers)
 	cmds.register("agg", handlerAgg)
+	cmds.register("addfeed", handlerAddfeed)
 
 	if len(os.Args) < 2 {
 		log.Fatalf("Need to provide a command")
