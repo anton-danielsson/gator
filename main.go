@@ -10,6 +10,7 @@ import (
 
 	"example.com/gator/internal/config"
 	"example.com/gator/internal/database"
+	"example.com/gator/internal/rss"
 	"github.com/google/uuid"
 	_ "github.com/lib/pq"
 )
@@ -116,7 +117,7 @@ func handlerReset(s *state, cmd command) error {
 func handlerUsers(s *state, cmd command) error {
 	users, err := s.db.GetUsers(context.Background())
 	if err != nil {
-		return fmt.Errorf("Failed to get users with: %v", err)
+		return fmt.Errorf("Failed to get users with: %w", err)
 	}
 
 	fmt.Printf("Users:\n")
@@ -131,19 +132,30 @@ func handlerUsers(s *state, cmd command) error {
 	return nil
 }
 
+func handlerAgg(s *state, cmd command) error {
+	feed, err := rss.FetchFeed(context.Background(), "https://www.wagslane.dev/index.xml")
+	if err != nil {
+		return fmt.Errorf("Failed to get feed with: %w", err)
+	}
+
+	rss.PrintFeed(feed)
+
+	return nil
+}
+
 func main() {
 	s := state{}
 
 	c, err := config.Read()
 	if err != nil {
-		log.Fatalf("Failed to read config file: '%v'", err)
+		log.Fatalf("Failed to read config file: '%w'", err)
 	}
 
 	s.c = &c
 
 	db, err := sql.Open("postgres", c.DbUrl)
 	if err != nil {
-		log.Fatalf("Failed to open database: '%v'", err)
+		log.Fatalf("Failed to open database: '%w'", err)
 	}
 	dbQueries := database.New(db)
 	s.db = dbQueries
@@ -153,6 +165,7 @@ func main() {
 	cmds.register("register", handlerRegister)
 	cmds.register("reset", handlerReset)
 	cmds.register("users", handlerUsers)
+	cmds.register("agg", handlerAgg)
 
 	if len(os.Args) < 2 {
 		log.Fatalf("Need to provide a command")
