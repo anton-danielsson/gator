@@ -22,6 +22,10 @@ FROM inserted
 INNER JOIN feeds ON inserted.feed_id = feeds.id
 INNER JOIN users ON inserted.user_id = users.id;
 
+-- name: DeleteFeedFollow :exec
+DELETE FROM feed_follows WHERE
+feed_follows.user_id = $1 AND feed_follows.feed_id = (SELECT id FROM feeds WHERE url = $2);
+
 -- name: GetFeedID :one
 SELECT id FROM feeds WHERE url = $1;
 
