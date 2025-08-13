@@ -21,3 +21,15 @@ SELECT
 FROM inserted
 INNER JOIN feeds ON inserted.feed_id = feeds.id
 INNER JOIN users ON inserted.user_id = users.id;
+
+-- name: GetFeedID :one
+SELECT id FROM feeds WHERE url = $1;
+
+-- name: GetFeedFollowsForUser :many
+SELECT 
+    users.name AS user_name,
+    feeds.name AS feed_name
+FROM feed_follows
+INNER JOIN users ON user_id = users.id
+INNER JOIN feeds ON feed_id = feeds.id
+WHERE users.name = $1;

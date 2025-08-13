@@ -132,6 +132,17 @@ func handlerAddfeed(s *state, cmd command) error {
 		return fmt.Errorf("Failed to create feed in database with: '%v'", err)
 	}
 
+	_, err = s.db.CreateFeedFollow(context.Background(), database.CreateFeedFollowParams{
+		ID:        uuid.New(),
+		CreatedAt: time.Now().UTC(),
+		UpdatedAt: time.Now().UTC(),
+		UserID:    user.ID,
+		FeedID:    u.ID,
+	})
+	if err != nil {
+		return fmt.Errorf("Failed to create feed follow with: %w", err)
+	}
+
 	fmt.Printf("New feed: %+v\n", u)
 
 	return nil
@@ -187,6 +198,53 @@ func handlerFeeds(s *state, cmd command) error {
 	return nil
 }
 
+func handlerFollow(s *state, cmd command) error {
+	if len(cmd.args) != 1 {
+		return fmt.Errorf("URL not provided")
+	}
+
+	url := cmd.args[0]
+
+	feedid, err := s.db.GetFeedID(context.Background(), url)
+	if err != nil {
+		return fmt.Errorf("Can't follow %v", url)
+	}
+
+	user, err := s.db.GetUser(context.Background(), s.c.CurrentUserName)
+	if err != nil {
+		return fmt.Errorf("User '%v' invalid", user.Name)
+	}
+
+	feedfollow, err := s.db.CreateFeedFollow(context.Background(), database.CreateFeedFollowParams{
+		ID:        uuid.New(),
+		CreatedAt: time.Now().UTC(),
+		UpdatedAt: time.Now().UTC(),
+		UserID:    user.ID,
+		FeedID:    feedid,
+	})
+	if err != nil {
+		return fmt.Errorf("Failed to create feed follow with: %w", err)
+	}
+
+	fmt.Printf("User name: %v \n", feedfollow.UserName)
+	fmt.Printf("Feed name: %v \n", feedfollow.FeedName)
+
+	return nil
+}
+
+func handlerFollowing(s *state, cmd command) error {
+	feedfollow, err := s.db.GetFeedFollowsForUser(context.Background(), s.c.CurrentUserName)
+	if err != nil {
+		return fmt.Errorf("Failed to get feed follow with: %w", err)
+	}
+
+	for _, f := range feedfollow {
+		fmt.Printf(" - %v\n", f.FeedName)
+	}
+
+	return nil
+}
+
 func main() {
 	s := state{}
 
@@ -212,6 +270,8 @@ func main() {
 	cmds.register("agg", handlerAgg)
 	cmds.register("addfeed", handlerAddfeed)
 	cmds.register("feeds", handlerFeeds)
+	cmds.register("follow", handlerFollow)
+	cmds.register("following", handlerFollowing)
 
 	if len(os.Args) < 2 {
 		log.Fatalf("Need to provide a command")
