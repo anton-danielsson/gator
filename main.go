@@ -172,14 +172,43 @@ func handlerUsers(s *state, cmd command) error {
 }
 
 func handlerAgg(s *state, cmd command) error {
-	feed, err := rss.FetchFeed(context.Background(), "https://www.wagslane.dev/index.xml")
-	if err != nil {
-		return fmt.Errorf("Failed to get feed with: %w", err)
+	if len(cmd.args) != 1 {
+		return fmt.Errorf("Need to provide a duration")
 	}
 
-	rss.PrintFeed(feed)
+	dur, err := time.ParseDuration(cmd.args[0])
+	if err != nil {
+		return fmt.Errorf("Failed to parse duration with: %w", err)
+	}
 
-	return nil
+	if dur < (100 * time.Millisecond) {
+		return fmt.Errorf("Interval too short")
+	}
+
+	ticker := time.NewTicker(dur)
+	for ; ; <-ticker.C {
+		nextfeed, err := s.db.GetNextFeedToFetch(context.Background())
+		if err == sql.ErrNoRows {
+			fmt.Printf("Noting to fetch...\n")
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("Failed to get next feed: %w", err)
+		}
+		fmt.Printf("Fetching %v...\n", nextfeed.Url)
+		feed, err := rss.FetchFeed(context.Background(), nextfeed.Url)
+		if err != nil {
+			fmt.Printf("Failed to fetch feed: %v", err)
+		}
+		err = s.db.MarkFeedFetched(context.Background(), database.MarkFeedFetchedParams{
+			ID:            nextfeed.ID,
+			UpdatedAt:     time.Now().UTC(),
+			LastFetchedAt: sql.NullTime{Time: time.Now().UTC(), Valid: true}})
+		if err != nil {
+			return fmt.Errorf("Failed to mark fetched: %w", err)
+		}
+		rss.PrintFeed(feed)
+	}
 }
 
 func handlerFeeds(s *state, cmd command) error {
