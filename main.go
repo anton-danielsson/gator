@@ -200,10 +200,7 @@ func handlerAgg(s *state, cmd command) error {
 		if err != nil {
 			fmt.Printf("Failed to fetch feed: %v", err)
 		}
-		err = s.db.MarkFeedFetched(context.Background(), database.MarkFeedFetchedParams{
-			ID:            nextfeed.ID,
-			UpdatedAt:     time.Now().UTC(),
-			LastFetchedAt: sql.NullTime{Time: time.Now().UTC(), Valid: true}})
+		_, err = s.db.MarkFeedFetched(context.Background(), nextfeed.ID)
 		if err != nil {
 			return fmt.Errorf("Failed to mark fetched: %w", err)
 		}
