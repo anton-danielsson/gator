@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strconv"
 	"time"
 
 	"example.com/gator/internal/config"
@@ -317,6 +318,33 @@ func handlerFollowing(s *state, cmd command, user database.User) error {
 	return nil
 }
 
+func handlerBrowse(s *state, cmd command, user database.User) (err error) {
+	limit := 2
+	if len(cmd.args) > 0 {
+		limit, err = strconv.Atoi(cmd.args[0])
+		if err != nil {
+			return fmt.Errorf("Failed to parse limit: %w", err)
+		}
+	}
+
+	posts, err := s.db.GetPostsForUser(context.Background(), database.GetPostsForUserParams{
+		UserID: user.ID,
+		Limit:  int32(limit),
+	})
+	if err != nil {
+		return fmt.Errorf("Failed to get posts for user with: %w", err)
+	}
+
+	for _, f := range posts {
+		fmt.Printf("Title      : %v\n", f.Title)
+		fmt.Printf("URL        : %v\n", f.Url)
+		fmt.Printf("Description: %v\n", f.Description)
+		fmt.Printf("\n")
+	}
+
+	return nil
+}
+
 func main() {
 	s := state{}
 
@@ -345,6 +373,7 @@ func main() {
 	cmds.register("follow", middlewareLoggedIn(handlerFollow))
 	cmds.register("unfollow", middlewareLoggedIn(handlerUnfollow))
 	cmds.register("following", middlewareLoggedIn(handlerFollowing))
+	cmds.register("browse", middlewareLoggedIn(handlerBrowse))
 
 	if len(os.Args) < 2 {
 		log.Fatalf("Need to provide a command")
