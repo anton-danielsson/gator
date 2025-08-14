@@ -204,7 +204,35 @@ func handlerAgg(s *state, cmd command) error {
 		if err != nil {
 			return fmt.Errorf("Failed to mark fetched: %w", err)
 		}
-		rss.PrintFeed(feed)
+
+		for _, post := range feed.Channel.Item {
+			pubDate, err := time.Parse(time.RFC822, post.PubDate)
+			pubDateValid := true
+			if err != nil {
+				pubDate, err = time.Parse(time.RFC1123Z, post.PubDate)
+				if err != nil {
+					fmt.Printf("Failed to parse pubdate with: %v\n", err)
+					pubDateValid = false
+				}
+			}
+
+			postEntry, err := s.db.CreatePost(context.Background(), database.CreatePostParams{
+				ID:          uuid.New(),
+				Title:       post.Title,
+				Url:         post.Link,
+				Description: post.Description,
+				PublishedAt: sql.NullTime{Time: pubDate, Valid: pubDateValid},
+				FeedID:      nextfeed.ID,
+			})
+			if err != nil {
+				if err.Error() == "pq: duplicate key value violates unique constraint \"posts_url_key\"" {
+				} else {
+					fmt.Printf("Failed to create post with %v\n", err)
+				}
+			} else {
+				fmt.Printf("Added post %+v\n", postEntry)
+			}
+		}
 	}
 }
 
